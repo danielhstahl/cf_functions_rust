@@ -35,16 +35,13 @@ jobs:
     name: Benchmarks
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v2
+    - uses: actions/checkout@v4
     - uses: dtolnay/rust-toolchain@stable
     - name: Benchmarks
       run: cargo bench --verbose --bench mgf_compare
     - name: Upload criterion results
       if: ${{ !env.ACT }}
-      uses: actions/upload-artifact@v2
+      uses: actions/upload-artifact@v7
       with:
         name: criterion
         path: target/criterion
-
-    
-      
