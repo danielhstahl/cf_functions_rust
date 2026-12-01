@@ -12,9 +12,9 @@ jobs:
 
     steps:
     - uses: actions/checkout@v1
-    - uses: hecrj/setup-rust-action@master
+    - uses: dtolnay/rust-toolchain@master
       with:
-        rust-version: ${{ matrix.rust }}
+        toolchain: ${{ matrix.rust }}
     - name: Build
       run: cargo build --verbose
     - name: Run tests stable
@@ -33,19 +33,20 @@ jobs:
         curl -L https://github.com/mozilla/grcov/releases/download/v0.5.15/grcov-linux-x86_64.tar.bz2 | tar jxf -
         zip -0 ccov.zip `find . \( -name "${CRATE_NAME}*.gc*" \) -print`
         ./grcov ccov.zip -s . -t lcov --llvm --branch --ignore-not-existing --ignore "/*" -o lcov.info
-        bash <(curl -s https://codecov.io/bash) -f lcov.info -t ${{ secrets.CODECOV_TOKEN }}
+    - name: Upload coverage to codecov
+      if: ${{ !env.ACT }}
+      run: bash <(curl -s https://codecov.io/bash) -f lcov.info -t ${{ secrets.CODECOV_TOKEN }}
 
   bench:
     name: Benchmarks
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v2
-    - uses: hecrj/setup-rust-action@master
-      with:
-        rust-version: stable
+    - uses: dtolnay/rust-toolchain@stable
     - name: Benchmarks
       run: cargo bench --verbose --bench mgf_compare
     - name: Upload criterion results
+      if: ${{ !env.ACT }}
       uses: actions/upload-artifact@v2
       with:
         name: criterion

@@ -9,9 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v2
-    - uses: hecrj/setup-rust-action@master
-      with:
-        rust-version: stable
+    - uses: dtolnay/rust-toolchain@stable
     - name: Run tests stable
       run: cargo test 
     - name: Benchmarks
@@ -26,9 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@v2
-    - uses: hecrj/setup-rust-action@master
-      with:
-        rust-version: stable
+    - uses: dtolnay/rust-toolchain@stable
     - name: Build
       run: cargo build --verbose
     - name: Run tests stable
