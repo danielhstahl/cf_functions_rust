@@ -32,7 +32,8 @@ pub fn cir_log_mgf(
     v0: f64,
 ) -> Complex<f64> {
     if crate::utils::is_same(kappa, 0.0) && crate::utils::is_same(sigma, 0.0) {
-        return -psi * t;
+        //deterministic case: dv = a ds  =>  int_0^t v_s ds = v0*t + a*t^2/2
+        return -psi * (v0 * t + a * t * t * 0.5);
     }
     let delta = (kappa.powi(2) + 2.0 * psi * sigma.powi(2)).sqrt();
     let exp_t = (-delta * t).exp();
@@ -43,7 +44,8 @@ pub fn cir_log_mgf(
             * (2.0 * (1.0 - delta_minus_kappa * (1.0 - exp_t) / (2.0 * delta)).ln()
                 + delta_minus_kappa * t)
     } else {
-        psi * (t - (1.0 - exp_t) / kappa)
+        //deterministic case: int_0^t v_s ds = v0*(1-e^-k t)/k + (a/k)*(t - (1-e^-k t)/k)
+        psi * (a / kappa) * (t - (1.0 - exp_t) / kappa)
     };
     -b_t * v0 - c_t
 }
@@ -82,7 +84,8 @@ pub fn cir_log_mgf_cmp(
     v0: f64,
 ) -> Complex<f64> {
     if crate::utils::is_same_cmp(kappa, 0.0) && crate::utils::is_same(sigma, 0.0) {
-        return -psi * t;
+        //deterministic case: dv = a ds  =>  int_0^t v_s ds = v0*t + a*t^2/2
+        return -psi * (v0 * t + a * t * t * 0.5);
     }
     let delta = (kappa * kappa + 2.0 * psi * sigma.powi(2)).sqrt();
     let exp_t = (-delta * t).exp();
@@ -93,7 +96,8 @@ pub fn cir_log_mgf_cmp(
             * (2.0 * (1.0 - delta_minus_kappa * (1.0 - exp_t) / (2.0 * delta)).ln()
                 + delta_minus_kappa * t)
     } else {
-        psi * (t - (1.0 - exp_t) / kappa)
+        //deterministic case: int_0^t v_s ds = v0*(1-e^-k t)/k + (a/k)*(t - (1-e^-k t)/k)
+        psi * (Complex::new(a, 0.0) / kappa) * (t - (1.0 - exp_t) / kappa)
     };
     -b_t * v0 - c_t
 }
@@ -497,5 +501,45 @@ mod tests {
             num_u, asset, &strikes, max_strike, rate, t, &cf_inst,
         );
         assert_abs_diff_eq!(results[0], 5.78515545, epsilon = 0.0001);
+    }
+    //When sigma = 0 the process is deterministic, dv = (a - kappa*v)ds, so
+    //int_0^t v_s ds = v0*(1-e^-k t)/k + (a/k)*(t - (1-e^-k t)/k).
+    #[test]
+    fn cir_deterministic_limits() {
+        let psi = Complex::new(1.0, 0.0);
+        let t = 1.0;
+        //kappa = 0: v_s = v0 + a*s so the integral is v0*t + a*t^2/2
+        for &(a, v0) in &[(0.0, 2.0), (0.5, 2.0), (0.5, 1.0)] {
+            let expected = -(v0 * t + a * t * t * 0.5);
+            let got = cir_log_mgf(&psi, a, 0.0, 0.0, t, v0);
+            assert_abs_diff_eq!(got.re, expected, epsilon = 1e-12);
+            let got_cmp = cir_log_mgf_cmp(&psi, a, &Complex::new(0.0, 0.0), 0.0, t, v0);
+            assert_abs_diff_eq!(got_cmp.re, expected, epsilon = 1e-12);
+        }
+        //kappa != 0 with a != kappa, which is only correct if a/kappa is taken into account
+        let (a, kappa, v0): (f64, f64, f64) = (2.0, 1.0, 1.0);
+        let exact = -(v0 * (1.0 - (-kappa).exp()) / kappa
+            + (a / kappa) * (t - (1.0 - (-kappa).exp()) / kappa));
+        assert_abs_diff_eq!(
+            cir_log_mgf(&psi, a, kappa, 0.0, t, v0).re,
+            exact,
+            epsilon = 1e-10
+        );
+        assert_abs_diff_eq!(
+            cir_log_mgf_cmp(&psi, a, &Complex::new(kappa, 0.0), 0.0, t, v0).re,
+            exact,
+            epsilon = 1e-10
+        );
+    }
+    //a purely imaginary mean reversion rate must not be mistaken for a zero mean reversion rate
+    #[test]
+    fn cir_complex_kappa_is_not_treated_as_zero() {
+        let psi = Complex::new(1.0, 0.0);
+        let kappa = Complex::new(0.0, 0.3);
+        let got = cir_log_mgf_cmp(&psi, 0.3, &kappa, 0.4, 0.5, 0.7);
+        assert!(!got.re.is_nan() && !got.im.is_nan());
+        //it must not collapse to the deterministic -psi*(v0*t + a*t^2/2)
+        let deterministic = -psi * (0.7 * 0.5 + 0.3 * 0.5 * 0.5 * 0.5);
+        assert!((got - deterministic).re.abs() > 1e-12);
     }
 }
