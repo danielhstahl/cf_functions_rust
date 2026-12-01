@@ -4,7 +4,7 @@ on: [push]
 
 jobs:
   build:
-
+    name: Build and coverage
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -34,6 +34,22 @@ jobs:
         zip -0 ccov.zip `find . \( -name "${CRATE_NAME}*.gc*" \) -print`
         ./grcov ccov.zip -s . -t lcov --llvm --branch --ignore-not-existing --ignore "/*" -o lcov.info
         bash <(curl -s https://codecov.io/bash) -f lcov.info -t ${{ secrets.CODECOV_TOKEN }}
+
+  bench:
+    name: Benchmarks
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v2
+    - uses: hecrj/setup-rust-action@master
+      with:
+        rust-version: stable
+    - name: Benchmarks
+      run: cargo bench --verbose --bench mgf_compare
+    - name: Upload criterion results
+      uses: actions/upload-artifact@v2
+      with:
+        name: criterion
+        path: target/criterion
 
     
       
