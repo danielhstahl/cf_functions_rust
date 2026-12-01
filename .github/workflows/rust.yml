@@ -15,26 +15,20 @@ jobs:
     - uses: dtolnay/rust-toolchain@master
       with:
         toolchain: ${{ matrix.rust }}
+        components: llvm-tools-preview
     - name: Build
       run: cargo build --verbose
     - name: Run tests stable
       if: matrix.rust == 'stable'
       run: cargo test --verbose
-    - name: Run tests nightly with coverage
-      if: matrix.rust == 'nightly' 
+    - name: Run tests with coverage
+      if: matrix.rust == 'nightly'
       env:
         CARGO_INCREMENTAL: 0
-        RUSTFLAGS: -Zprofile -Ccodegen-units=1 -Copt-level=0 -Clink-dead-code -Coverflow-checks=off -Zpanic_abort_tests -Cpanic=abort
-        RUSTDOCFLAGS: -Cpanic=abort
-        CRATE_NAME: cf_functions
-      run: |
-        cargo build --verbose $CARGO_OPTIONS
-        cargo test --verbose $CARGO_OPTIONS
-        curl -L https://github.com/mozilla/grcov/releases/download/v0.5.15/grcov-linux-x86_64.tar.bz2 | tar jxf -
-        zip -0 ccov.zip `find . \( -name "${CRATE_NAME}*.gc*" \) -print`
-        ./grcov ccov.zip -s . -t lcov --llvm --branch --ignore-not-existing --ignore "/*" -o lcov.info
+        COVERAGE_OUTPUT: lcov.info
+      run: ./scripts/coverage.sh
     - name: Upload coverage to codecov
-      if: ${{ !env.ACT }}
+      if: ${{ matrix.rust == 'nightly' && !env.ACT }}
       run: bash <(curl -s https://codecov.io/bash) -f lcov.info -t ${{ secrets.CODECOV_TOKEN }}
 
   bench:
